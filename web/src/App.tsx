@@ -79,6 +79,7 @@ export default function App() {
   const [preSignKey, setPreSignKey] = useState<string | null>(null);
   const [addrInput, setAddrInput] = useState("");
   const [addrError, setAddrError] = useState("");
+  const [addrMode, setAddrMode] = useState(false);
   const [stats, setStats] = useState<{ wallets: number; sol: number } | null>(null);
   const [showSocials, setShowSocials] = useState(false);
   const socialsRef = useRef<HTMLDivElement>(null);
@@ -135,6 +136,7 @@ export default function App() {
     const v = addr.trim();
     try { new PublicKey(v); } catch { setAddrError("not a valid address"); return; }
     setAddrError("");
+    setAddrMode(true);
     setPhase({ k: "scanning" });
     try {
       const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("rpc timed out, try again")), 8000));
@@ -147,8 +149,8 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => { if (connected && phase.k === "idle") run(); }, [connected, phase.k, run]);
-  useEffect(() => { if (!connected && phase.k !== "idle") { setPhase({ k: "idle" }); setPreSignKey(null); } }, [connected, phase.k]);
+  useEffect(() => { if (connected && phase.k === "idle") { setAddrMode(false); run(); } }, [connected, phase.k, run]);
+  useEffect(() => { if (!connected && phase.k !== "idle" && !addrMode) { setPhase({ k: "idle" }); setPreSignKey(null); } }, [connected, phase.k, addrMode]);
 
   useEffect(() => {
     fetchStats().then((d) => setStats(d)).catch(() => {});
@@ -491,6 +493,7 @@ export default function App() {
                 ) : phase.addrMode ? (
                   <div className="empty-state">
                     <button className="primary" onClick={() => {
+                      setAddrMode(false);
                       if (connected && owner) { run(); }
                       else { setPhase({ k: "idle" }); setVisible(true); }
                     }}>Connect to clean this wallet</button>
