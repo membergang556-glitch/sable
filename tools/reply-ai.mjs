@@ -23,7 +23,16 @@ const WALLET_Q = [
   '"self custody" solana', '"wallet drained"', '"got drained" sol', '"lost my sol"',
   '"hacked wallet" solana', '"revoke approvals"', '"connect wallet" solana',
   '"hot wallet" vs', '"cold wallet" solana', '"multisig" solana', '"ledger" solana',
-  '"wallet setup"', '"which solana wallet"', '"safe wallet" solana', '"send sol" help'
+  '"wallet setup"', '"which solana wallet"', '"safe wallet" solana', '"send sol" help',
+  '"solana wallet" -airdrop', '"move sol to new wallet"', '"multiple wallets" solana',
+  '"wallet per bag" solana', '"fresh wallet every"', '"should i make a new wallet"',
+  '"wallet address" safe', '"how many wallets" solana', '"one wallet for everything"',
+  '"wallet hygiene"', '"approvals" phantom', '"revoke" phantom',
+  '"close token accounts"', '"reclaim rent" solana', '"empty token accounts"',
+  '"burn token accounts"', '"wallet checker"', '"wallet scan"',
+  '"check my wallet"', '"wallet score"', '"is my seed safe"',
+  '"seed phrase stored"', '"lost access to wallet"', '"wallet restored"',
+  '"recover wallet" solana', '"import seed" phantom',
 ];
 
 const TOKEN_Q = [
@@ -31,13 +40,20 @@ const TOKEN_Q = [
   '"lp pulled"', '"first memecoin"', '"rug pulled" solana', '"down bad" sol',
   '"take profit" solana', '"which memecoin"', '"$SOL" bag', '"mcap" solana',
   '"holding since" sol', '"memecoin wallet"', '"new mint" solana', '"bonding curve"',
-  '"pump fun" launch', '"trenches" solana', '"snipe" solana'
+  '"pump fun" launch', '"trenches" solana', '"snipe" solana',
+  '"bags in one wallet"', '"wallet for memecoins"', '"new wallet per coin"',
+  '"burner for memecoins"', '"hot wallet drained"', '"wallet got hit"',
+  '"lost my bag"', '"wallet with my bag"', '"moved my bag"', '"wallet compromised"',
 ];
+
+const sinceDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
 
 const OPS = [
   "", " -filter:replies", " -filter:links", " -filter:replies -filter:links",
   " -filter:replies -filter:media", " lang:en -filter:replies", "",
-  " -filter:replies -filter:links -filter:media"
+  " -filter:replies -filter:links -filter:media",
+  ` since:${sinceDate}`, ` since:${sinceDate} -filter:replies`,
+  ` since:${sinceDate}`, ` since:${sinceDate} -filter:replies`,
 ];
 
 const JUNK = /this is actually crazy|link in bio|read more|thread below|\u{1F9F5}|follow for more|comment below|tag a friend/i;
@@ -48,7 +64,7 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(
 function pickQueries() {
   let pool = [];
   try { pool = JSON.parse(readFileSync(POOL, "utf8")); } catch {}
-  if (!Array.isArray(pool) || pool.length < PER_RUN) {
+  if (!Array.isArray(pool) || pool.length < 30) {
     pool = shuffle([...WALLET_Q.map((q) => ({ q, lane: "wallet" })), ...TOKEN_Q.map((q) => ({ q, lane: "token" }))]);
   }
   const out = pool.splice(0, PER_RUN);
@@ -228,6 +244,11 @@ for (const url of targets) {
   try {
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await wait(2600);
+
+    const dt = await page.locator('article time[datetime]').first().getAttribute('datetime').catch(() => null);
+    if (!dt) { console.log("skip:old"); appendFileSync(SKIPPED, url + "\n"); continue; }
+    if ((Date.now() - new Date(dt).getTime()) / 3600000 > 18) { console.log("skip:old"); appendFileSync(SKIPPED, url + "\n"); continue; }
+
     if (await page.locator('article:has-text("@sable_v2")').count() > 0) { console.log("skip:replied"); continue; }
 
     const body = ((await page.locator('[data-testid="tweetText"]').first().innerText().catch(() => "")) || "").trim();
