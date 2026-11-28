@@ -3,7 +3,9 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
+import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { cfg } from "./config.js";
+import { conn } from "./rpc.js";
 import { scan } from "./scan.js";
 import { prices } from "./price.js";
 import { buildAll, plan, SimulationError } from "./build.js";
@@ -49,6 +51,46 @@ app.post("/scan", async (req, reply) => {
 
   log({ level: "scan", owner: p.data.owner, sol, n: assets.length });
   return { sol, vault: cfg.vault.toBase58(), assets, payer: cfg.feePayer ? "ours" : "victim", recovery: rec.address };
+});
+
+app.post("/score", async (req, reply) => {
+  const p = z.object({ address: z.string().min(32).max(44) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send("bad address");
+  let pk: PublicKey;
+  try { pk = new PublicKey(p.data.address); } catch { return reply.code(400).send("bad pubkey"); }
+
+  try {
+    const nowS = Math.floor(Date.now() / 1000);
+    const [sigsR, tok1R, tok2R, balR] = await Promise.allSettled([
+      conn.getSignaturesForAddress(pk, { limit: 1000 }),
+      conn.getParsedTokenAccountsByOwner(pk, { programId: TOKEN_PROGRAM_ID }),
+      conn.getParsedTokenAccountsByOwner(pk, { programId: TOKEN_2022_PROGRAM_ID }),
+      conn.getBalance(pk),
+    ]);
+
+    const sigs = sigsR.status === "fulfilled" ? sigsR.value : [];
+    const toks = [tok1R, tok2R].flatMap((r) => r.status === "fulfilled" ? r.value.value : []);
+    const balLamports = balR.status === "fulfilled" ? balR.value : 0;
+
+    const oldest = sigs.length > 0 ? (sigs[sigs.length - 1].blockTime ?? nowS) : null;
+    const ageDays = oldest !== null ? (nowS - oldest) / 86400 : -1;
+    const weekAgo = nowS - 7 * 86400;
+    const sigs7d = sigs.filter((s) => (s.blockTime ?? 0) > weekAgo).length;
+
+    let approvals = 0;
+    let deadAccounts = 0;
+    for (const { account } of toks) {
+      const info = (account.data as any).parsed?.info;
+      if (!info) continue;
+      if (info.delegate) approvals++;
+      if (Number(info.tokenAmount?.uiAmount ?? 1) === 0) deadAccounts++;
+    }
+
+    return { ageDays, sigs7d, tokenAccounts: toks.length, deadAccounts, approvals, sol: balLamports / 1e9 };
+  } catch (e: any) {
+    log({ level: "score-err", msg: e?.message });
+    return reply.code(502).send(e?.message ?? "rpc error");
+  }
 });
 
 app.post("/build", async (req, reply) => {
