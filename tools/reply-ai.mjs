@@ -78,6 +78,19 @@ const TOKEN_ANGLES = [
   "One-liner about the play, one line about the wallet it lives in."
 ];
 
+const HOOKS = [
+  "free check, no connect needed",
+  "score it free at sablev2.com",
+  "sablev2.com scores it in 10s",
+  "there is a free check for that",
+  "you can score that free",
+  "free 10 second check",
+  "check it at sablev2.com",
+  "free exposure score",
+  "no connect needed to check",
+  "score it before you move it",
+];
+
 const GATE = `Classify an X post for a reply bot for Sable, a free Solana wallet exposure check.
 Reply WALLET if the post is about a person using, choosing, losing or moving funds in a crypto wallet: drained or hacked funds, stolen SOL, seed phrase, self-custody, which wallet to use, importing or migrating a wallet, hardware wallet, just bought sol, withdrawing off an exchange, wallet stuck or broken, a question about a named wallet app.
 Reply TOKEN if the post is about holding, buying, selling, launching or losing a token or memecoin on Solana, even if no wallet is mentioned: aped in, bag, rug, new mint, pump.fun, entry, down bad, sold early, launch, ticker talk with a position.
@@ -88,11 +101,13 @@ const WALLET_SYS = `You write replies on X for Sable (sablev2.com), a free Solan
 
 Hard rules:
 - Under 25 words.
+- A HOOK is provided. Use its exact wording, placed as instructed (first or last clause).
+- The Sable portion of the reply must be 6 words or fewer total.
 - The free check and the no-connect angle are the hook.
 - If the post contains a Solana address, lead with: paste it, score it free, no connect needed.
 - If the post asks a question, answer it in the first clause. Never open by describing Sable.
 - Reference something specific from the post, so the reply could not be pasted under a different tweet.
-- Mention Sable once, not always last. You may shorten it: "free exposure check", "clean wallet in one tap", "one-sig move, your key", "score it free".
+- Never start with Generally, Considering, Obviously, Certainly, Congratulations, Honestly, Basically or Absolutely. Start with a fragment, a number, or the direct answer.
 - Capital letter at the start. No emoji, no hashtags, no links, no "ser".
 - Do not reuse a skeleton from the recent replies shown.
 - Never use the words migrate, migration or v2.
@@ -104,9 +119,13 @@ const TOKEN_SYS = `You write replies on X for Sable (sablev2.com), a free Solana
 The post is about a token, not a wallet. Do not describe Sable's features. The hook is custody: where the bag actually sits, one wallet per play, not leaving everything in one hot wallet. The free no-connect check is the secondary hook.
 
 Hard rules:
-- Under 22 words.
+- Under 18 words.
+- A HOOK is provided. Use its exact wording, placed as instructed (first or last clause).
+- The Sable portion of the reply must be 6 words or fewer total.
 - Name the ticker, the coin, or the exact trade detail from the post. Required.
-- One mention of Sable, short: "free check", "a fresh vault per play", "sable", "one-sig move".
+- Say "wallet address", never "its address".
+- One mention of Sable, short: use the HOOK exactly.
+- Never start with Generally, Considering, Obviously, Certainly, Congratulations, Honestly, Basically or Absolutely. Start with a fragment, a number, or the direct answer.
 - Capital letter at the start. No emoji, no hashtags, no links, no "congrats", no "this is the way", no "ser".
 - Do not reuse a skeleton from the recent replies shown.
 - Never use the words migrate, migration or v2.
@@ -139,11 +158,18 @@ const seenText = new Set();
 const perAuthor = new Map();
 const clean = (s) => s.replace(/^reply:\s*/i, "").replace(/^"|"$/g, "").replace(/\s+/g, " ").trim();
 
+let replyN = 0;
+
 async function writeReply(text, mode) {
   const angles = mode === "token" ? TOKEN_ANGLES : WALLET_ANGLES;
   const sys = mode === "token" ? TOKEN_SYS : WALLET_SYS;
+  const hook = HOOKS[rnd(HOOKS.length)];
+  const hookFirst = replyN % 3 === 0;
+  replyN++;
   const user =
-    "ANGLE: " + angles[rnd(angles.length)] + "\n\n" +
+    "ANGLE: " + angles[rnd(angles.length)] + "\n" +
+    "HOOK: " + hook + "\n" +
+    (hookFirst ? "Put the HOOK in the first clause of the reply.\n" : "Put the HOOK in the last clause of the reply.\n") + "\n" +
     (recent.length ? "RECENT REPLIES, do not reuse their opening or shape:\n" + recent.slice(-5).map((r) => "- " + r).join("\n") + "\n\n" : "") +
     "POST:\n" + text;
 
