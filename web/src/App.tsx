@@ -78,7 +78,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [preSignKey, setPreSignKey] = useState<string | null>(null);
   const [addrInput, setAddrInput] = useState("");
-  const [addrError, setAddrError] = useState(false);
+  const [addrError, setAddrError] = useState("");
   const [stats, setStats] = useState<{ wallets: number; sol: number } | null>(null);
   const [showSocials, setShowSocials] = useState(false);
   const socialsRef = useRef<HTMLDivElement>(null);
@@ -132,14 +132,16 @@ export default function App() {
   }, [owner]);
 
   const runAddress = useCallback(async (addr: string) => {
-    try { new PublicKey(addr); } catch { setAddrError(true); return; }
-    setAddrError(false);
+    const trimmed = addr.trim();
+    try { new PublicKey(trimmed); } catch { setAddrError("not a valid address"); return; }
+    setAddrError("");
     setPhase({ k: "scanning" });
     try {
-      const { score, band, rows: scoreRows } = await scoreWallet(addr);
+      const { score, band, rows: scoreRows } = await scoreWallet(trimmed);
       setPhase({ k: "review", assets: [], sol: 0, total: 0, vault: "", recovery: "", score, band, scoreRows, addrMode: true });
-    } catch (e: any) {
-      setPhase({ k: "error", msg: e?.message ?? "Could not read address" });
+    } catch {
+      setPhase({ k: "idle" });
+      setAddrError("could not read that address");
     }
   }, []);
 
@@ -354,20 +356,20 @@ export default function App() {
                 </div>
                 <div className="addr-wrap">
                   <p className="addr-label">Or check any address</p>
-                  <div className="addr-row">
+                  <form className="addr-row" onSubmit={(e) => { e.preventDefault(); runAddress(addrInput); }}>
                     <input
                       className="addr-input"
                       type="text"
+                      name="addr"
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="paste any wallet address"
                       value={addrInput}
-                      onChange={(e) => { setAddrInput(e.target.value); setAddrError(false); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runAddress(addrInput.trim()); } }}
+                      onChange={(e) => { setAddrInput(e.target.value); setAddrError(""); }}
                     />
-                    <button className="addr-btn" onClick={() => runAddress(addrInput.trim())}>Check address</button>
-                  </div>
-                  {addrError && <p className="muted sm addr-err">not a valid address</p>}
+                    <button className="addr-btn" type="submit">Check address</button>
+                  </form>
+                  {addrError && <p className="muted sm addr-err">{addrError}</p>}
                 </div>
                 <button className="primary" onClick={() => setVisible(true)}>Check my wallet</button>
                 <div className="step-strip">
