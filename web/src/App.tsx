@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { VersionedTransaction } from "@solana/web3.js";
+import { VersionedTransaction, PublicKey } from "@solana/web3.js";
 import { scan, build, submit, recovery as fetchRecovery, type Asset } from "./api";
 import { short, amount, usd } from "./format";
 import { scoreWallet, CHECK_LABELS, type ScoreRow, type ScoreResult } from "./score";
@@ -9,7 +9,7 @@ import { scoreWallet, CHECK_LABELS, type ScoreRow, type ScoreResult } from "./sc
 type Phase =
   | { k: "idle" }
   | { k: "scanning" }
-  | { k: "review"; assets: Asset[]; sol: number; total: number; vault: string; recovery: string; score: number; band: string; scoreRows: ScoreRow[] }
+  | { k: "review"; assets: Asset[]; sol: number; total: number; vault: string; recovery: string; score: number; band: string; scoreRows: ScoreRow[]; addrMode?: boolean }
   | { k: "signing"; step: number; of: number }
   | { k: "submitting"; step: number; of: number }
   | { k: "done"; sig: string; count: number; key: string }
@@ -77,6 +77,8 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
   const [copied, setCopied] = useState(false);
   const [preSignKey, setPreSignKey] = useState<string | null>(null);
+  const [addrInput, setAddrInput] = useState("");
+  const [addrError, setAddrError] = useState(false);
   const [stats, setStats] = useState<{ wallets: number; sol: number } | null>(null);
   const [showSocials, setShowSocials] = useState(false);
   const socialsRef = useRef<HTMLDivElement>(null);
@@ -128,6 +130,18 @@ export default function App() {
       setPhase({ k: "error", msg: e.message ?? "Could not read wallet" });
     }
   }, [owner]);
+
+  const runAddress = useCallback(async (addr: string) => {
+    try { new PublicKey(addr); } catch { setAddrError(true); return; }
+    setAddrError(false);
+    setPhase({ k: "scanning" });
+    try {
+      const { score, band, rows: scoreRows } = await scoreWallet(addr);
+      setPhase({ k: "review", assets: [], sol: 0, total: 0, vault: "", recovery: "", score, band, scoreRows, addrMode: true });
+    } catch (e: any) {
+      setPhase({ k: "error", msg: e?.message ?? "Could not read address" });
+    }
+  }, []);
 
   useEffect(() => { if (connected && phase.k === "idle") run(); }, [connected, phase.k, run]);
   useEffect(() => { if (!connected && phase.k !== "idle") { setPhase({ k: "idle" }); setPreSignKey(null); } }, [connected, phase.k]);
@@ -338,6 +352,20 @@ export default function App() {
                     </div>
                   ))}
                 </div>
+                <div className="addr-wrap">
+                  <div className="addr-row">
+                    <input
+                      className="addr-input"
+                      type="text"
+                      placeholder="or paste any wallet address"
+                      value={addrInput}
+                      onChange={(e) => { setAddrInput(e.target.value); setAddrError(false); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") runAddress(addrInput.trim()); }}
+                    />
+                    <button className="ghost" onClick={() => runAddress(addrInput.trim())}>Check address</button>
+                  </div>
+                  {addrError && <p className="muted sm addr-err">not a valid address</p>}
+                </div>
                 <button className="primary" onClick={() => setVisible(true)}>Check my wallet</button>
                 <div className="step-strip">
                   <div className="step-col">
@@ -453,13 +481,20 @@ export default function App() {
                       ))}
                     </div>
                   </>
+                ) : phase.addrMode ? (
+                  <div className="empty-state">
+                    <button className="primary" onClick={() => {
+                      if (connected && owner) { run(); }
+                      else { setPhase({ k: "idle" }); setVisible(true); }
+                    }}>Connect to clean this wallet</button>
+                  </div>
                 ) : (
                   <div className="empty-state">
                     <p className="empty-msg">No assets found to rotate.</p>
                     <button className="ghost" onClick={() => { disconnect(); setPhase({ k: "idle" }); }}>Try another wallet</button>
                   </div>
                 )}
-                <button className="ghost" onClick={run}>Rescan</button>
+                {!phase.addrMode && <button className="ghost" onClick={run}>Rescan</button>}
               </div>
             )}
 
