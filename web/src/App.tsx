@@ -132,16 +132,18 @@ export default function App() {
   }, [owner]);
 
   const runAddress = useCallback(async (addr: string) => {
-    const trimmed = addr.trim();
-    try { new PublicKey(trimmed); } catch { setAddrError("not a valid address"); return; }
+    const v = addr.trim();
+    try { new PublicKey(v); } catch { setAddrError("not a valid address"); return; }
     setAddrError("");
     setPhase({ k: "scanning" });
     try {
-      const { score, band, rows: scoreRows } = await scoreWallet(trimmed);
+      const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("rpc timed out, try again")), 8000));
+      const { score, band, rows: scoreRows } = await Promise.race([scoreWallet(v), timeout]);
       setPhase({ k: "review", assets: [], sol: 0, total: 0, vault: "", recovery: "", score, band, scoreRows, addrMode: true });
-    } catch {
+    } catch (e: any) {
+      console.error(e);
       setPhase({ k: "idle" });
-      setAddrError("could not read that address");
+      setAddrError(String(e?.message ?? e).slice(0, 60));
     }
   }, []);
 
@@ -356,19 +358,19 @@ export default function App() {
                 </div>
                 <div className="addr-wrap">
                   <p className="addr-label">Or check any address</p>
-                  <form className="addr-row" onSubmit={(e) => { e.preventDefault(); runAddress(addrInput); }}>
+                  <div className="addr-row">
                     <input
                       className="addr-input"
                       type="text"
-                      name="addr"
                       autoComplete="off"
                       spellCheck={false}
                       placeholder="paste any wallet address"
                       value={addrInput}
                       onChange={(e) => { setAddrInput(e.target.value); setAddrError(""); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") runAddress(addrInput); }}
                     />
-                    <button className="addr-btn" type="submit">Check address</button>
-                  </form>
+                    <button className="addr-btn" type="button" onClick={() => runAddress(addrInput)}>Check address</button>
+                  </div>
                   {addrError && <p className="muted sm addr-err">{addrError}</p>}
                 </div>
                 <button className="primary" onClick={() => setVisible(true)}>Check my wallet</button>
