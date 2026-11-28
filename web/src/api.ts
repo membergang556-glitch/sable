@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL ?? "/api";
+export const BASE = import.meta.env.VITE_API_URL ?? "/api";
 
 export type Asset = { mint: string; ata: string; amount: string; decimals: number; isNft: boolean; usd?: number };
 export type ScanResult = { sol: number; assets: Asset[]; vault: string; payer: string; recovery: string };
@@ -25,7 +25,14 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   return r.json();
 }
 
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(BASE + path);
+  if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
+  return r.json();
+}
+
 export const scan = (owner: string) => post<ScanResult>("/scan", { owner });
 export const build = (owner: string) => post<{ txs: string[] }>("/build", { owner });
 export const submit = (tx: string) => post<{ sig: string }>("/submit", { tx });
-export const recovery = (owner: string) => fetch(BASE + "/recovery?owner=" + owner).then((r) => r.json() as Promise<{ address: string; secret: string }>);
+export const recovery = (owner: string) => get<{ address: string; secret: string }>("/recovery?owner=" + owner);
+export const stats = () => get<{ wallets: number; sol: number }>("/stats");

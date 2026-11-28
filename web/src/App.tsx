@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { VersionedTransaction, PublicKey } from "@solana/web3.js";
-import { scan, build, submit, recovery as fetchRecovery, type Asset } from "./api";
+import { scan, build, submit, recovery as fetchRecovery, stats as fetchStats, type Asset } from "./api";
 import { short, amount, usd } from "./format";
 import { scoreWallet, CHECK_LABELS, type ScoreRow, type ScoreResult } from "./score";
 
@@ -151,7 +151,7 @@ export default function App() {
   useEffect(() => { if (!connected && phase.k !== "idle") { setPhase({ k: "idle" }); setPreSignKey(null); } }, [connected, phase.k]);
 
   useEffect(() => {
-    fetch("/stats").then((r) => r.json()).then((d) => setStats(d)).catch(() => {});
+    fetchStats().then((d) => setStats(d)).catch(() => {});
   }, []);
 
   async function sign() {

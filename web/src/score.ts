@@ -1,4 +1,4 @@
-const BASE = (import.meta as any).env?.VITE_API_URL ?? "/api";
+import { BASE } from "./api";
 
 export const CHECK_LABELS = [
   "Wallet age",
