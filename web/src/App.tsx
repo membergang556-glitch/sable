@@ -279,7 +279,7 @@ export default function App() {
   const tmWidget = (
     <div className="tm-widget">
       <div className="tm-label">Total cleaned, since launch</div>
-      <div className="tm-value">{stats ? `${stats.wallets.toLocaleString()} wallets · ${stats.sol.toFixed(2)} SOL` : "3,842.16 SOL"}</div>
+      <div className="tm-value">{stats ? `${stats.wallets.toLocaleString("en-US")} wallets · ${stats.sol.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SOL` : "—"}</div>
     </div>
   );
 
