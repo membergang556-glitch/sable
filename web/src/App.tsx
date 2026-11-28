@@ -353,16 +353,19 @@ export default function App() {
                   ))}
                 </div>
                 <div className="addr-wrap">
+                  <p className="addr-label">Or check any address</p>
                   <div className="addr-row">
                     <input
                       className="addr-input"
                       type="text"
-                      placeholder="or paste any wallet address"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="paste any wallet address"
                       value={addrInput}
                       onChange={(e) => { setAddrInput(e.target.value); setAddrError(false); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") runAddress(addrInput.trim()); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runAddress(addrInput.trim()); } }}
                     />
-                    <button className="ghost" onClick={() => runAddress(addrInput.trim())}>Check address</button>
+                    <button className="addr-btn" onClick={() => runAddress(addrInput.trim())}>Check address</button>
                   </div>
                   {addrError && <p className="muted sm addr-err">not a valid address</p>}
                 </div>

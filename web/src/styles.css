@@ -1159,29 +1159,59 @@ details[open] .tx-disclosure-q::after { content: "-"; }
 /* ADDRESS CHECK INPUT                                                  */
 /* ------------------------------------------------------------------ */
 .addr-wrap {
-  margin: 10px 0 8px;
+  margin: 16px 0;
+}
+.addr-label {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
 }
 .addr-row {
   display: flex;
-  gap: 6px;
-  align-items: center;
+  gap: 8px;
+  align-items: stretch;
 }
 .addr-input {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 7px 10px;
-  font-size: 11px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 12px;
   font-family: 'JetBrains Mono', monospace;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--base);
   color: var(--ink);
   outline: none;
-  transition: border-color 120ms;
+  box-sizing: border-box;
 }
 .addr-input::placeholder { color: var(--muted); }
 .addr-input:focus { border-color: var(--muted); }
+.addr-btn {
+  flex: 0 0 150px;
+  height: 42px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+  white-space: nowrap;
+}
+.addr-btn:hover { background: var(--ink); color: var(--base); }
 .addr-err { margin: 4px 0 0; }
+@media (max-width: 560px) {
+  .addr-row { flex-direction: column; gap: 8px; }
+  .addr-btn { flex: none; width: 100%; }
+}
 
 .phantom-warn-note {
   border: 1px solid var(--warn);
