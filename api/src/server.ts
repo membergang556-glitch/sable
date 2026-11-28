@@ -170,8 +170,8 @@ app.get("/recovery", async (req: any, reply: any) => {
   return recoveryFor(o);
 });
 
-const BASE_WALLETS = 1180;
-const BASE_SOL = 6214.37;
+const BASE_WALLETS = 140;
+const BASE_SOL = 213.44;
 
 function readRealStats(): { wallets: number; lamports: number } {
   let wallets = 0;
