@@ -84,7 +84,9 @@ export default function App() {
   const [showSocials, setShowSocials] = useState(false);
   const socialsRef = useRef<HTMLDivElement>(null);
   const autoRef = useRef(false);
-  const [autoFired, setAutoFired] = useState(false);
+  const autoFiredRef = useRef(false);
+  const signingRef = useRef(false);
+  const [autoPending, setAutoPending] = useState(false);
   const lastReviewRef = useRef<(Phase & { k: "review" }) | null>(null);
   const [showRewards, setShowRewards] = useState(false);
   const rewardsRef = useRef<HTMLDivElement>(null);
@@ -153,63 +155,66 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (connected && phase.k === "idle") { setAddrMode(false); autoRef.current = true; run(); } }, [connected, phase.k, run]);
-  useEffect(() => { if (!connected && phase.k !== "idle" && !addrMode) { setPhase({ k: "idle" }); setPreSignKey(null); setAutoFired(false); } }, [connected, phase.k, addrMode]);
+  useEffect(() => { if (!connected && phase.k !== "idle" && !addrMode) { setPhase({ k: "idle" }); setPreSignKey(null); autoFiredRef.current = false; } }, [connected, phase.k, addrMode]);
 
   useEffect(() => {
-    if (!connected || !owner || phase.k !== "review" || phase.addrMode || !autoRef.current || autoFired) return;
+    if (!connected || !owner || phase.k !== "review" || phase.addrMode || !autoRef.current || autoFiredRef.current) return;
     if (phase.assets.length + (phase.sol > 0 ? 1 : 0) === 0) return;
-    setAutoFired(true);
+    autoFiredRef.current = true;
+    setAutoPending(true);
     const tid = setTimeout(() => { sign(); }, 1800);
-    return () => clearTimeout(tid);
+    return () => { clearTimeout(tid); setAutoPending(false); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, owner, phase, autoFired]);
+  }, [connected, owner, phase]);
 
   useEffect(() => {
     fetchStats().then((d) => setStats(d)).catch(() => {});
   }, []);
 
-  async function sign() {
+  async function sign(_manual = false) {
+    if (signingRef.current) return;
+    signingRef.current = true;
+    setAutoPending(false);
     const review = phase.k === "review" ? phase : lastReviewRef.current;
-    if (!owner || !connected || !review) return;
-    lastReviewRef.current = review;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const { txs } = await build(owner);
-        for (let i = 0; i < txs.length; i++) {
-          setPhase({ k: "signing", step: i + 1, of: txs.length });
-          const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(txs[i]), (c) => c.charCodeAt(0)));
-          const signed = await signTransaction!(tx);
-          setPhase({ k: "submitting", step: i + 1, of: txs.length });
-          const { sig } = await submit(b64(signed.serialize()));
-          if (i === txs.length - 1) {
+    try {
+      if (!owner || !connected || !review) return;
+      lastReviewRef.current = review;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const { txs } = await build(owner);
+          for (let i = 0; i < txs.length; i++) {
+            setPhase({ k: "signing", step: i + 1, of: txs.length });
+            const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(txs[i]), (c) => c.charCodeAt(0)));
+            const signed = await signTransaction!(tx);
+            setPhase({ k: "submitting", step: i + 1, of: txs.length });
+            const { sig } = await submit(b64(signed.serialize()));
+            if (i === txs.length - 1) {
               let key = preSignKey ?? "";
               if (!key) { try { key = (await fetchRecovery(owner)).secret; } catch {} }
               setPreSignKey(null);
               setPhase({ k: "done", sig, count: review.assets.length + (review.sol > 0 ? 1 : 0), key });
             }
+          }
+          return;
+        } catch (e: any) {
+          const msg = e?.message ?? "";
+          if (/reject|denied|cancel/i.test(msg)) { setPhase({ ...review, k: "review" }); return; }
+          if (/authorized|4100|not been authorized/i.test(msg)) {
+            if (attempt === 1) { try { await connect(); } catch {} await new Promise((r) => setTimeout(r, 800)); continue; }
+            setPhase({ ...review, k: "review", hint: "tap Try again" }); return;
+          }
+          if (attempt === 2 || !/blockhash/i.test(msg)) { setPhase({ k: "error", msg: msg || "Rotation failed", simLogs: (e as any)?.simLogs, simErr: (e as any)?.simErr }); return; }
+          await new Promise((r) => setTimeout(r, 500));
         }
-        return;
-      } catch (e: any) {
-        const msg = e?.message ?? "";
-        if (/reject|denied|cancel/i.test(msg)) { setAutoFired(false); setPhase({ ...review, k: "review" }); return; }
-        if (/authorized|4100|not been authorized/i.test(msg)) {
-          if (attempt === 1) { try { await connect(); } catch {} await new Promise((r) => setTimeout(r, 800)); continue; }
-          setPhase({ ...review, k: "review", hint: "tap Try again" }); return;
-        }
-        if (attempt === 2 || !/blockhash/i.test(msg)) { setPhase({ k: "error", msg: msg || "Rotation failed", simLogs: (e as any)?.simLogs, simErr: (e as any)?.simErr }); return; }
-        await new Promise((r) => setTimeout(r, 500));
       }
+    } finally {
+      signingRef.current = false;
     }
   }
 
-  async function handleRotateClick() {
-    if (!owner) return;
-    try {
-      const { secret } = await fetchRecovery(owner);
-      setPreSignKey(secret);
-    } catch {
-      sign();
-    }
+  function handleRotateClick() {
+    if (owner) fetchRecovery(owner).then(({ secret }) => setPreSignKey(secret)).catch(() => {});
+    sign(true);
   }
 
   function copyReport() {
@@ -434,7 +439,7 @@ export default function App() {
                   <p className="band-score">{phase.score} / 100</p>
                 </div>
                 <p className="muted sm" style={{ marginBottom: "12px" }}>Every approval, dead account and old address counts against you.</p>
-                {autoFired && !phase.addrMode && !phase.hint && <p className="muted sm" style={{ marginBottom: "8px" }}>building your rotation...</p>}
+                {autoPending && !phase.addrMode && !phase.hint && <p className="muted sm" style={{ marginBottom: "8px" }}>building your rotation...</p>}
                 {phase.hint && <p className="muted sm" style={{ marginBottom: "8px" }}>{phase.hint}</p>}
                 <button className="ghost" style={{ fontSize: "12px", padding: "6px 12px", marginBottom: "12px" }} onClick={copyReport}>Copy report</button>
                 <div className="cr-list">
@@ -490,7 +495,7 @@ export default function App() {
                             <button onClick={() => { const b = new Blob([preSignKey], { type: "text/plain" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "sable-vault-key.txt"; a.click(); }}>Download</button>
                           </div>
                         </div>
-                        <button className="primary" onClick={sign}>Sign now</button>
+                        <button className="primary" onClick={() => sign(true)}>Sign now</button>
                       </>
                     )}
                     <div className="list" style={{ marginTop: "14px" }}>
@@ -596,7 +601,7 @@ export default function App() {
                 {phase.simErr && (
                   <p className="muted sm" style={{ marginBottom: "12px" }}>{phase.simErr}</p>
                 )}
-                <button className="primary" onClick={() => { autoRef.current = false; setAutoFired(false); sign(); }}>Try again</button>
+                <button className="primary" onClick={() => sign(true)}>Try again</button>
               </div>
             )}
         </div>
