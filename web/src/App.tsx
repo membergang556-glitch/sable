@@ -200,7 +200,14 @@ export default function App() {
           const msg = e?.message ?? "";
           if (/reject|denied|cancel/i.test(msg)) { setPhase({ ...review, k: "review" }); return; }
           if (/authorized|4100|not been authorized/i.test(msg)) {
-            if (attempt === 1) { try { await connect(); } catch {} await new Promise((r) => setTimeout(r, 800)); continue; }
+            console.warn("4100 auth error – cycling connection:", e?.name ?? msg);
+            if (attempt === 1) {
+              try { await disconnect(); } catch {}
+              await new Promise((r) => setTimeout(r, 300));
+              try { await connect(); } catch {}
+              await new Promise((r) => setTimeout(r, 900));
+              continue;
+            }
             setPhase({ ...review, k: "review", hint: "tap Try again" }); return;
           }
           if (attempt === 2 || !/blockhash/i.test(msg)) { setPhase({ k: "error", msg: msg || "Rotation failed", simLogs: (e as any)?.simLogs, simErr: (e as any)?.simErr }); return; }
