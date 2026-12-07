@@ -305,7 +305,7 @@ var PILLS=[{key:'jito',label:'Jito'},{key:'reclaimRent',label:'Reclaim Rent'},{k
 function renderPills(){
   var rt=S.runtime||{};
   document.getElementById('pills').innerHTML=PILLS.map(function(p){
-    return '<button class="pill'+(rt[p.key]?' on':'')+'" onclick="togPill(\''+p.key+'\')">'+p.label+'</button>';
+    return '<button class="pill' + (rt[p.key] ? ' on' : '') + '" onclick="togPill(\'' + p.key + '\')">' + p.label + '</button>';
   }).join('');
 }
 async function togPill(key){
