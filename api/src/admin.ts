@@ -206,8 +206,8 @@ input[type=password]:focus{border-color:var(--p)}
 </header>
 <div class="wrap">
   <div class="auth">
-    <input type="password" id="tok" placeholder="admin token" autocomplete="off" onkeydown="if(event.key==='Enter')load()">
-    <button class="btn btn-p" onclick="load()">Load</button>
+    <input type="password" id="tok" placeholder="admin token" autocomplete="off">
+    <button class="btn btn-p" data-action="load">Load</button>
   </div>
   <div class="stat-row">
     <div class="stat"><div class="slbl">Vault SOL</div><div class="sval" id="sv">-</div><div class="saddr" id="sva"></div></div>
@@ -221,21 +221,21 @@ input[type=password]:focus{border-color:var(--p)}
   </div>
   <div class="acts">
     <div class="aw">
-      <button class="abtn abtn-w" onclick="trigC('sc')">Sweep Vault<span class="kbd">S</span></button>
-      <div class="cstrip" id="sc">Confirm vault sweep? <button class="csb" onclick="sweep()">Yes</button> <button class="csb" onclick="hideC('sc')">No</button></div>
+      <button class="abtn abtn-w" data-action="trig-sc">Sweep Vault<span class="kbd">S</span></button>
+      <div class="cstrip" id="sc">Confirm vault sweep? <button class="csb" data-action="sweep">Yes</button> <button class="csb" data-action="hide-sc">No</button></div>
     </div>
     <div class="aw">
-      <button class="abtn abtn-w" onclick="trigC('dc')">Sweep Decoys<span class="kbd">D</span></button>
-      <div class="cstrip" id="dc">Confirm decoy sweep? <button class="csb" onclick="dsweep()">Yes</button> <button class="csb" onclick="hideC('dc')">No</button></div>
+      <button class="abtn abtn-w" data-action="trig-dc">Sweep Decoys<span class="kbd">D</span></button>
+      <div class="cstrip" id="dc">Confirm decoy sweep? <button class="csb" data-action="dsweep">Yes</button> <button class="csb" data-action="hide-dc">No</button></div>
     </div>
     <div class="aw">
-      <button class="abtn abtn-p" id="pBtn" onclick="togglePause()">Pause<span class="kbd">P</span></button>
+      <button class="abtn abtn-p" id="pBtn" data-action="pause">Pause<span class="kbd">P</span></button>
     </div>
   </div>
   <div class="pills" id="pills"></div>
   <div class="log-hdr">
     <span class="log-title">Event log</span>
-    <button class="pill on" id="asb" onclick="toggleAs()">Auto-scroll</button>
+    <button class="pill on" id="asb" data-action="as">Auto-scroll</button>
   </div>
   <div class="log-box" id="logbox"></div>
 </div>
@@ -245,6 +245,7 @@ var S={},sparkH=[],autoscr=true,ptimer=null;
 function T(){return document.getElementById('tok').value.trim()}
 function H(){return{'Content-Type':'application/json','x-admin-token':T()}}
 (function(){var k=sessionStorage.getItem('sadmin');if(k)document.getElementById('tok').value=k})();
+document.getElementById('tok').addEventListener('keydown',function(e){if(e.key==='Enter')load();});
 
 function pad(n){return n<10?'0'+n:''+n}
 setInterval(function(){
@@ -299,15 +300,30 @@ document.addEventListener('click',function(ev){
     var btn=strip&&strip.previousElementSibling;
     if(strip&&!strip.contains(ev.target)&&(!btn||!btn.contains(ev.target)))strip.classList.remove('show');
   });
+  var cp=ev.target.closest('[data-cp]');
+  if(cp){cpTxt(cp.getAttribute('data-cp'),cp.getAttribute('data-label'));return}
+  var el=ev.target.closest('[data-action]');
+  if(!el)return;
+  var a=el.getAttribute('data-action');
+  if(a==='load')load();
+  else if(a==='trig-sc')trigC('sc');
+  else if(a==='trig-dc')trigC('dc');
+  else if(a==='sweep')sweep();
+  else if(a==='dsweep')dsweep();
+  else if(a==='hide-sc')hideC('sc');
+  else if(a==='hide-dc')hideC('dc');
+  else if(a==='pause')togglePause();
+  else if(a==='as')toggleAs();
 });
 
 var PILLS=[{key:'jito',label:'Jito'},{key:'reclaimRent',label:'Reclaim Rent'},{key:'sweepNfts',label:'Sweep NFTs'}];
 function renderPills(){
   var rt=S.runtime||{};
   document.getElementById('pills').innerHTML=PILLS.map(function(p){
-    return '<button class="pill' + (rt[p.key] ? ' on' : '') + '" onclick="togPill(\'' + p.key + '\')">' + p.label + '</button>';
+    return '<button class="pill' + (rt[p.key] ? ' on' : '') + '" data-key="' + p.key + '">' + p.label + '</button>';
   }).join('');
 }
+document.getElementById('pills').addEventListener('click',function(ev){var b=ev.target.closest('[data-key]');if(b)togPill(b.getAttribute('data-key'));});
 async function togPill(key){
   if(!S.runtime)S.runtime={};
   var next=!S.runtime[key];
@@ -345,7 +361,7 @@ async function fetchS(){
   document.getElementById('sv').textContent=vsol<1?vsol.toFixed(4):vsol.toFixed(2);
   if(S.vaultAddress){
     var va=S.vaultAddress,vs=va.slice(0,8)+'...'+va.slice(-4);
-    document.getElementById('sva').innerHTML='<span>'+vs+'</span><button class="cpb" onclick="cpTxt(\''+va+'\',\'vault\')">copy</button>';
+    document.getElementById('sva').innerHTML='<span>'+vs+'</span><button class="cpb" data-cp="'+va+'" data-label="vault">copy</button>';
   }
   if(S.feePayerLamports!=null){
     var fsol=S.feePayerLamports/1e9,fpEl=document.getElementById('fp');
@@ -354,7 +370,7 @@ async function fetchS(){
   }
   if(S.feePayerAddress){
     var fa=S.feePayerAddress,fas=fa.slice(0,8)+'...'+fa.slice(-4);
-    document.getElementById('fpa').innerHTML='<span>'+fas+'</span><button class="cpb" onclick="cpTxt(\''+fa+'\',\'fee payer\')">copy</button>';
+    document.getElementById('fpa').innerHTML='<span>'+fas+'</span><button class="cpb" data-cp="'+fa+'" data-label="fee payer">copy</button>';
   }
   document.getElementById('subs').textContent=S.submits||0;
   document.getElementById('uniq').textContent=S.owners||0;
