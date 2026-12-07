@@ -64,7 +64,7 @@ function GrainOverlay() {
 }
 
 const FIX_LINES: Record<string, string> = {
-  "Wallet age": "New wallets are more scrutinised; longevity helps.",
+  "Wallet age": "Older keys have been on chain longer. A fresh one starts unexposed.",
   "Open token approvals": "Revoke approvals you no longer need.",
   "Dead token accounts": "Close empty accounts to reclaim locked rent.",
   "Recent activity": "High transaction frequency increases exposure.",
@@ -625,7 +625,16 @@ export default function App() {
 
       <section className="page-section">
         <div className="section-inner">
-          <p className="section-num">02 / CLEAN WALLET</p>
+          <p className="section-num">02 / BEFORE THE MACHINES</p>
+          <h2 className="bf-h2">Every signature you have ever made is permanent.</h2>
+          <p className="bf-sub">Your public key has been on chain since your first transaction. It cannot be deleted, rotated or hidden. When large enough quantum machines arrive, that is the key they break, and the older it is the longer it has been sitting in the open.</p>
+          <p className="bf-sub">A wallet that has never signed has never exposed a key. That is the entire idea behind a fresh one.</p>
+        </div>
+      </section>
+
+      <section className="page-section">
+        <div className="section-inner">
+          <p className="section-num">03 / CLEAN WALLET</p>
           <h2 className="bf-h2">One tap. One signature. Done in 15 seconds.</h2>
           <ul className="bf-list">
             {[
@@ -646,7 +655,7 @@ export default function App() {
 
       <section className="page-section">
         <div className="section-inner">
-          <p className="section-num">03 / SEASON 1</p>
+          <p className="section-num">04 / SEASON 1</p>
           <h2 className="bf-h2">Season 1 is live.</h2>
           <p className="bf-sub">Credited to your vault after it settles.</p>
           <div className="reward-list">
@@ -671,8 +680,10 @@ export default function App() {
 
       <section className="page-section">
         <div className="section-inner">
-          <p className="section-num">04 / FAQ</p>
+          <p className="section-num">05 / FAQ</p>
           {[
+            { q: "Is Sable quantum-proof?", a: "No. But a key that has never been on chain is the cheapest hedge there is, and it costs nothing today." },
+            { q: "Why does wallet age matter?", a: "An old public key has been exposed on chain for years. Fresh keys have not been exposed at all." },
             { q: "Do I lose my old wallet?", a: "No. It ends up empty and closed, not half-drained. The vault key imports anywhere." },
             { q: "What does it cost?", a: "0.0001 SOL network fee. No percentage cut." },
             { q: "Where does my stuff go?", a: "Into a new vault you control. You get the key before you close the tab." },
